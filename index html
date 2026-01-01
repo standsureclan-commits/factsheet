@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Fund Fact Sheets</title>
+  <style>
+    body{font-family:Arial, sans-serif; margin:24px; line-height:1.35;}
+    header{display:flex; gap:12px; flex-wrap:wrap; align-items:center; margin-bottom:16px;}
+    input, select{padding:10px 12px; font-size:14px; min-width:240px;}
+    table{width:100%; border-collapse:collapse; margin-top:12px;}
+    th, td{padding:10px 8px; border-bottom:1px solid #ddd; text-align:left; vertical-align:top;}
+    th{position:sticky; top:0; background:#fff;}
+    a{word-break:break-all;}
+    .meta{color:#666; font-size:12px; margin-top:6px;}
+  </style>
+</head>
+<body>
+  <h1>Fund Fact Sheets</h1>
+
+  <header>
+    <input id="q" placeholder="Search fund or manager…" />
+    <select id="manager">
+      <option value="">All managers</option>
+    </select>
+  </header>
+
+  <div class="meta" id="meta"></div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Manager</th>
+        <th>Fund</th>
+        <th>PDF</th>
+      </tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+
+  <script>
+    const $q = document.getElementById("q");
+    const $m = document.getElementById("manager");
+    const $rows = document.getElementById("rows");
+    const $meta = document.getElementById("meta");
+
+    let items = [];
+
+    function escapeHtml(s){
+      return String(s).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
+    }
+
+    function render(){
+      const q = $q.value.trim().toLowerCase();
+      const manager = $m.value;
+
+      const filtered = items.filter(it => {
+        const hitManager = !manager || it.manager === manager;
+        const hitQ = !q || (it.manager + " " + it.fund + " " + it.pdf).toLowerCase().includes(q);
+        return hitManager && hitQ;
+      });
+
+      $meta.textContent = `${filtered.length} results`;
+
+      $rows.innerHTML = filtered.map(it => `
+        <tr>
+          <td>${escapeHtml(it.manager)}</td>
+          <td>${escapeHtml(it.fund)}</td>
+          <td><a href="${escapeHtml(it.pdf)}" target="_blank" rel="noopener">Open PDF</a><br><small>${escapeHtml(it.pdf)}</small></td>
+        </tr>
+      `).join("");
+    }
+
+    function buildManagerDropdown(){
+      const unique = [...new Set(items.map(x => x.manager))].sort();
+      unique.forEach(name => {
+        const opt = document.createElement("option");
+        opt.value = name;
+        opt.textContent = name;
+        $m.appendChild(opt);
+      });
+    }
+
+    async function init(){
+      const res = await fetch("./factsheets.json");
+      const data = await res.json();
+      items = data.items || [];
+      buildManagerDropdown();
+      render();
+    }
+
+    $q.addEventListener("input", render);
+    $m.addEventListener("change", render);
+
+    init();
+  </script>
+</body>
+</html>
